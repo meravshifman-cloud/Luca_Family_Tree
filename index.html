@@ -1,0 +1,922 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>עץ משפחה</title>
+  <style>
+    :root { font-family: system-ui, Arial; }
+    body { margin: 0; background:#f6f7fb; color:#111; }
+    header { padding: 16px; background: white; position: sticky; top:0; border-bottom:1px solid #e6e6ef; z-index:10; }
+    header h1 { margin: 0 0 8px; font-size: 18px; }
+    .wrap { display: grid; gap: 12px; grid-template-columns: 360px 1fr; padding: 12px; }
+    @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } }
+
+    .card { background: white; border:1px solid #e6e6ef; border-radius: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.04); }
+    .card .hd { padding: 12px 12px 0; font-weight: 700; }
+    .card .bd { padding: 12px; }
+    label { display:block; font-size: 12px; color:#333; margin: 10px 0 4px; }
+    input, textarea, select, button { width: 100%; padding: 10px; border-radius: 10px; border:1px solid #d8d8e6; font-size: 14px; box-sizing: border-box; }
+    textarea { min-height: 74px; resize: vertical; }
+    .row { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btnrow { display:flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    button { cursor:pointer; border: none; background:#1f6feb; color:white; }
+    button.secondary { background:#5b5b6a; }
+    button.danger { background:#d1242f; }
+    button.ghost { background:#eef1ff; color:#1f2a5a; border:1px solid #d8dcff; }
+
+    .people { display:flex; gap:8px; flex-wrap: wrap; }
+    .chip { padding:8px 10px; background:#f0f2ff; border:1px solid #dfe3ff; border-radius: 999px; font-size: 13px; display:flex; gap:8px; align-items:center; }
+    .chip b { font-weight:700; }
+    .chip small { color:#444; }
+    .chip button { width:auto; padding:6px 10px; border-radius:999px; background:#fff; color:#1f2a5a; border:1px solid #dfe3ff; }
+
+    .tree { padding: 12px; }
+    .tree .note { color:#444; font-size: 13px; margin-bottom: 10px; }
+    .node { display:flex; align-items:flex-start; gap: 10px; margin: 10px 0; }
+    .node .personCard {
+      background:#fff; border:1px solid #e6e6ef; border-radius: 14px; padding: 10px;
+      display:flex; gap: 10px; min-width: 260px;
+    }
+    .avatar { width: 64px; height: 64px; border-radius: 14px; background:#eee; overflow:hidden; flex:0 0 auto; border:1px solid #e6e6ef; }
+    .avatar img { width:100%; height:100%; object-fit: cover; display:block; }
+    .pinfo { display:flex; flex-direction: column; gap: 4px; }
+    .pinfo .name { font-weight:800; }
+    .pinfo .meta { font-size: 12px; color:#444; line-height: 1.4; }
+    .pinfo .actions { display:flex; gap:8px; flex-wrap: wrap; margin-top: 6px; }
+    .pinfo .actions button { width:auto; padding:6px 10px; border-radius: 10px; }
+    .indent { margin-right: 26px; border-right:2px dashed #cfd3e6; padding-right: 16px; }
+    .hr { height:1px; background:#e6e6ef; margin: 12px 0; }
+
+    .topbar { display:flex; gap: 10px; flex-wrap: wrap; }
+    .topbar > * { flex: 1 1 220px; }
+
+    .mini { font-size: 12px; color:#444; }
+    .listbox { display:flex; gap:8px; flex-wrap:wrap; padding:8px; border:1px solid #e6e6ef; border-radius:12px; background:#fafbff; }
+    .pill { display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:999px; border:1px solid #dfe3ff; background:#fff; }
+    .pill button { width:auto; padding:4px 8px; border-radius:999px; background:#eef1ff; color:#1f2a5a; border:1px solid #d8dcff; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>עץ משפחה (מהילד אל ההורים)</h1>
+    <div class="topbar">
+      <div>
+        <label>בחר/י אדם להצגת העץ</label>
+        <select id="rootSelect"></select>
+      </div>
+      <div>
+        <label>גיבוי/העברה</label>
+        <div class="btnrow" style="margin-top:0">
+          <button class="ghost" id="exportBtn">הורד JSON</button>
+          <button class="ghost" id="importBtn">טען JSON</button>
+          <input id="importFile" type="file" accept="application/json" style="display:none" />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- צד שמאל: ניהול אנשים -->
+    <section class="card">
+      <div class="hd">ניהול אנשים</div>
+      <div class="bd">
+        <label>חפש/י אדם</label>
+        <input id="search" placeholder="לדוגמה: דנה / יוסי" />
+
+        <div class="hr"></div>
+
+        <div class="btnrow">
+          <button id="newPersonBtn">הוסף אדם חדש</button>
+          <button class="secondary" id="seedBtn" title="דוגמה מהירה כדי לראות איך זה נראה">טען דוגמה</button>
+          <button class="danger" id="wipeBtn" title="מוחק את כל הנתונים (זהירות)">מחק הכל</button>
+        </div>
+
+        <label style="margin-top:12px">רשימת אנשים</label>
+        <div id="peopleList" class="people"></div>
+      </div>
+    </section>
+
+    <!-- צד ימין: עריכה + עץ -->
+    <section class="card">
+      <div class="hd">פרטים + קשרים</div>
+      <div class="bd">
+        <div id="editEmpty" style="color:#444">בחר/י אדם מהרשימה כדי לערוך.</div>
+
+        <form id="editForm" style="display:none" onsubmit="return false;">
+          <input type="hidden" id="pid" />
+
+          <div class="row">
+            <div>
+              <label>שם מלא</label>
+              <input id="fullName" required />
+            </div>
+            <div>
+              <label>מגדר</label>
+              <select id="gender">
+                <option value="">לא צוין</option>
+                <option value="male">זכר</option>
+                <option value="female">נקבה</option>
+                <option value="other">אחר</option>
+              </select>
+              <div class="mini">המגדר עוזר לבחור ברירת מחדל כשמוסיפים ילד/ה (אבא/אמא).</div>
+            </div>
+          </div>
+
+          <div class="row">
+            <div>
+              <label>תאריך לידה</label>
+              <input id="birthDate" type="date" />
+            </div>
+            <div>
+              <label>מקום לידה / עיר</label>
+              <input id="birthPlace" placeholder="לדוגמה: ירושלים" />
+            </div>
+          </div>
+
+          <label>מידע נוסף (חופשי)</label>
+          <textarea id="notes" placeholder="עבודה, תחביבים, סיפור קצר, וכו׳"></textarea>
+
+          <label>תמונה</label>
+          <input id="photo" type="file" accept="image/*" />
+          <div style="margin-top:8px; display:flex; gap:10px; align-items:center;">
+            <div class="avatar" style="width:80px;height:80px" id="photoPreview"></div>
+            <button class="ghost" id="removePhotoBtn" type="button" style="width:auto;">הסר תמונה</button>
+          </div>
+
+          <div class="hr"></div>
+
+          <div class="row">
+            <div>
+              <label>אבא</label>
+              <select id="fatherSelect"></select>
+            </div>
+            <div>
+              <label>אמא</label>
+              <select id="motherSelect"></select>
+            </div>
+          </div>
+
+          <div class="hr"></div>
+
+          <!-- בני זוג -->
+          <label>בני/בנות זוג (נישואין)</label>
+          <div class="row">
+            <div>
+              <select id="spouseAddSelect"></select>
+            </div>
+            <div>
+              <button id="addSpouseBtn" type="button">הוסף/י בן/בת זוג</button>
+            </div>
+          </div>
+          <div class="mini">הקשר הוא דו־כיווני: אם הוספת בן/בת זוג — זה יתווסף גם אצל הצד השני.</div>
+          <div id="spouseList" class="listbox" style="margin-top:8px"></div>
+
+          <div class="hr"></div>
+
+          <!-- ילדים -->
+          <label>ילדים</label>
+          <div class="row">
+            <div>
+              <select id="childAddSelect"></select>
+            </div>
+            <div>
+              <button id="addChildBtn" type="button">חבר/י ילד/ה אליי</button>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>כיצד לחבר אותי כהורה?</label>
+              <select id="parentRoleSelect">
+                <option value="auto">אוטומטי לפי מגדר שלי</option>
+                <option value="father">כאבא</option>
+                <option value="mother">כאמא</option>
+              </select>
+            </div>
+            <div class="mini" style="align-self:end">
+              טיפ: ילדים נקבעים לפי שדות “אבא/אמא” אצל הילד.
+            </div>
+          </div>
+          <div id="childrenList" class="listbox" style="margin-top:8px"></div>
+
+          <div class="hr"></div>
+
+          <!-- אחים -->
+          <label>אחים/אחיות (מחושב אוטומטית)</label>
+          <div id="siblingsList" class="listbox"></div>
+
+          <div class="hr"></div>
+
+          <div class="btnrow">
+            <button id="saveBtn" type="button">שמור</button>
+            <button class="secondary" id="cancelBtn" type="button">בטל</button>
+            <button class="danger" id="deleteBtn" type="button">מחק אדם</button>
+          </div>
+        </form>
+
+        <div class="hr"></div>
+
+        <div class="tree">
+          <div class="note">
+            העץ מוצג כלפי מעלה: האדם → ההורים → הסבים → … (בתוך הכרטיס תראה גם בן/בת זוג וילדים בקצרה)
+          </div>
+          <div id="treeRoot"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+<script>
+/**
+ * DB:
+ * db = { people: { [id]: {
+ *   id, fullName, gender, birthDate, birthPlace, notes,
+ *   photoDataUrl, fatherId, motherId,
+ *   spouses: string[]
+ * }}}
+ */
+
+const STORAGE_KEY = "familyTreeDB_v2";
+
+function uid() {
+  return "p_" + Math.random().toString(16).slice(2) + "_" + Date.now().toString(16);
+}
+
+function loadDB() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { people: {} };
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return { people: {} };
+    if (!parsed.people) parsed.people = {};
+    // מיגרציה: אם יש אנשים בלי spouses
+    for (const p of Object.values(parsed.people)) {
+      if (!Array.isArray(p.spouses)) p.spouses = [];
+    }
+    return parsed;
+  } catch {
+    return { people: {} };
+  }
+}
+
+function saveDB() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+}
+
+let db = loadDB();
+let selectedId = null;
+
+const el = (id) => document.getElementById(id);
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+  }[c]));
+}
+
+function personLabel(p) { return p?.fullName || "(ללא שם)"; }
+
+function formatMeta(p) {
+  const parts = [];
+  if (p.birthDate) parts.push("נולד/ה: " + p.birthDate);
+  if (p.birthPlace) parts.push("מקום: " + p.birthPlace);
+  return parts.join(" • ");
+}
+
+function peopleSorted(excludeId=null) {
+  return Object.values(db.people)
+    .filter(p => !excludeId || p.id !== excludeId)
+    .sort((a,b) => personLabel(a).localeCompare(personLabel(b), "he"));
+}
+
+function getChildrenOf(parentId) {
+  return Object.values(db.people).filter(ch => ch.fatherId === parentId || ch.motherId === parentId)
+    .sort((a,b) => personLabel(a).localeCompare(personLabel(b), "he"));
+}
+
+function getSiblingsOf(personId) {
+  const me = db.people[personId];
+  if (!me) return [];
+  const { fatherId, motherId } = me;
+  if (!fatherId && !motherId) return [];
+  const sibs = Object.values(db.people).filter(p => p.id !== personId && (
+    (fatherId && p.fatherId === fatherId) || (motherId && p.motherId === motherId)
+  ));
+  // להוריד כפילויות (אם גם אבא וגם אמא זהים)
+  const uniq = new Map();
+  for (const s of sibs) uniq.set(s.id, s);
+  return Array.from(uniq.values()).sort((a,b) => personLabel(a).localeCompare(personLabel(b), "he"));
+}
+
+function ensurePersonDefaults(p) {
+  if (!Array.isArray(p.spouses)) p.spouses = [];
+}
+
+function rebuildPeopleList() {
+  const q = el("search").value.trim().toLowerCase();
+  const container = el("peopleList");
+  container.innerHTML = "";
+
+  const peopleArr = peopleSorted();
+  const filtered = q ? peopleArr.filter(p => personLabel(p).toLowerCase().includes(q)) : peopleArr;
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div style="color:#444;font-size:13px">אין אנשים מתאימים.</div>`;
+    return;
+  }
+
+  for (const p of filtered) {
+    const chip = document.createElement("div");
+    chip.className = "chip";
+    chip.innerHTML = `
+      <span><b>${escapeHtml(personLabel(p))}</b> <small>${escapeHtml(formatMeta(p))}</small></span>
+      <button type="button">ערוך</button>
+    `;
+    chip.querySelector("button").onclick = () => selectPerson(p.id);
+    container.appendChild(chip);
+  }
+
+  rebuildRootSelect();
+}
+
+function rebuildRootSelect() {
+  const rootSel = el("rootSelect");
+  const current = rootSel.value || selectedId || "";
+  rootSel.innerHTML = "";
+
+  const peopleArr = peopleSorted();
+
+  if (peopleArr.length === 0) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "אין אנשים עדיין";
+    rootSel.appendChild(opt);
+    el("treeRoot").innerHTML = `<div style="color:#444">הוסף אנשים כדי לראות עץ.</div>`;
+    return;
+  }
+
+  for (const p of peopleArr) {
+    const opt = document.createElement("option");
+    opt.value = p.id;
+    opt.textContent = personLabel(p);
+    rootSel.appendChild(opt);
+  }
+
+  if (current && db.people[current]) rootSel.value = current;
+  else rootSel.value = peopleArr[0].id;
+
+  renderTree(rootSel.value);
+}
+
+function rebuildParentSelects(forId) {
+  const fatherSel = el("fatherSelect");
+  const motherSel = el("motherSelect");
+
+  const peopleArr = peopleSorted(forId);
+
+  const build = (sel) => {
+    sel.innerHTML = "";
+    const none = document.createElement("option");
+    none.value = "";
+    none.textContent = "לא ידוע / ללא";
+    sel.appendChild(none);
+    for (const p of peopleArr) {
+      const opt = document.createElement("option");
+      opt.value = p.id;
+      opt.textContent = personLabel(p);
+      sel.appendChild(opt);
+    }
+  };
+
+  build(fatherSel);
+  build(motherSel);
+
+  const me = db.people[forId];
+  fatherSel.value = me.fatherId || "";
+  motherSel.value = me.motherId || "";
+}
+
+function rebuildSpouseAndChildPickers(forId) {
+  const spouseSel = el("spouseAddSelect");
+  const childSel = el("childAddSelect");
+
+  const others = peopleSorted(forId);
+
+  spouseSel.innerHTML = "";
+  childSel.innerHTML = "";
+
+  const spouseDefault = document.createElement("option");
+  spouseDefault.value = "";
+  spouseDefault.textContent = "בחר/י אדם";
+  spouseSel.appendChild(spouseDefault);
+
+  const childDefault = document.createElement("option");
+  childDefault.value = "";
+  childDefault.textContent = "בחר/י ילד/ה קיימ/ת";
+  childSel.appendChild(childDefault);
+
+  for (const p of others) {
+    const opt1 = document.createElement("option");
+    opt1.value = p.id;
+    opt1.textContent = personLabel(p);
+    spouseSel.appendChild(opt1);
+
+    const opt2 = document.createElement("option");
+    opt2.value = p.id;
+    opt2.textContent = personLabel(p);
+    childSel.appendChild(opt2);
+  }
+}
+
+function setPhotoPreview(dataUrl) {
+  const box = el("photoPreview");
+  box.innerHTML = "";
+  if (dataUrl) {
+    const img = document.createElement("img");
+    img.src = dataUrl;
+    box.appendChild(img);
+  }
+}
+
+function selectPerson(id) {
+  selectedId = id;
+  const p = db.people[id];
+  if (!p) return;
+  ensurePersonDefaults(p);
+
+  el("editEmpty").style.display = "none";
+  el("editForm").style.display = "block";
+
+  el("pid").value = p.id;
+  el("fullName").value = p.fullName || "";
+  el("gender").value = p.gender || "";
+  el("birthDate").value = p.birthDate || "";
+  el("birthPlace").value = p.birthPlace || "";
+  el("notes").value = p.notes || "";
+
+  rebuildParentSelects(p.id);
+  rebuildSpouseAndChildPickers(p.id);
+  setPhotoPreview(p.photoDataUrl);
+
+  refreshRelationshipPanels(p.id);
+
+  el("rootSelect").value = id;
+  renderTree(id);
+}
+
+function clearEditor() {
+  selectedId = null;
+  el("editEmpty").style.display = "block";
+  el("editForm").style.display = "none";
+}
+
+function renderPills(container, items, onEdit, onRemove, emptyText) {
+  container.innerHTML = "";
+  if (!items || items.length === 0) {
+    container.innerHTML = `<div class="mini">${escapeHtml(emptyText)}</div>`;
+    return;
+  }
+  for (const p of items) {
+    const pill = document.createElement("div");
+    pill.className = "pill";
+    pill.innerHTML = `
+      <span>${escapeHtml(personLabel(p))}</span>
+      <button type="button">ערוך</button>
+      ${onRemove ? `<button type="button" data-remove="1">הסר</button>` : ""}
+    `;
+    pill.querySelector("button").onclick = () => onEdit(p.id);
+    if (onRemove) {
+      pill.querySelector('button[data-remove="1"]').onclick = () => onRemove(p.id);
+    }
+    container.appendChild(pill);
+  }
+}
+
+function refreshRelationshipPanels(personId) {
+  const p = db.people[personId];
+  if (!p) return;
+  ensurePersonDefaults(p);
+
+  // בני זוג
+  const spouseObjs = (p.spouses || []).map(id => db.people[id]).filter(Boolean)
+    .sort((a,b) => personLabel(a).localeCompare(personLabel(b), "he"));
+  renderPills(
+    el("spouseList"),
+    spouseObjs,
+    (id) => selectPerson(id),
+    (spouseId) => removeSpouse(personId, spouseId),
+    "אין בני/בנות זוג משויכים."
+  );
+
+  // ילדים
+  const kids = getChildrenOf(personId);
+  renderPills(
+    el("childrenList"),
+    kids,
+    (id) => selectPerson(id),
+    (childId) => unlinkChildFromParent(personId, childId),
+    "אין ילדים משויכים."
+  );
+
+  // אחים
+  const sibs = getSiblingsOf(personId);
+  renderPills(
+    el("siblingsList"),
+    sibs,
+    (id) => selectPerson(id),
+    null,
+    "אין אחים/אחיות (או שאין הורים משויכים)."
+  );
+}
+
+function toggleSpouse(aId, bId) {
+  const a = db.people[aId], b = db.people[bId];
+  if (!a || !b) return;
+  ensurePersonDefaults(a); ensurePersonDefaults(b);
+
+  const aHas = a.spouses.includes(bId);
+  const bHas = b.spouses.includes(aId);
+
+  if (aHas) a.spouses = a.spouses.filter(x => x !== bId);
+  else a.spouses.push(bId);
+
+  if (bHas) b.spouses = b.spouses.filter(x => x !== aId);
+  else b.spouses.push(aId);
+}
+
+function removeSpouse(aId, bId) {
+  const a = db.people[aId], b = db.people[bId];
+  if (!a || !b) return;
+  ensurePersonDefaults(a); ensurePersonDefaults(b);
+
+  a.spouses = (a.spouses || []).filter(x => x !== bId);
+  b.spouses = (b.spouses || []).filter(x => x !== aId);
+
+  saveDB();
+  refreshRelationshipPanels(aId);
+  rebuildPeopleList();
+  renderTree(el("rootSelect").value || aId);
+}
+
+function inferRoleForParent(person) {
+  // auto: לפי מגדר
+  if (person.gender === "male") return "father";
+  if (person.gender === "female") return "mother";
+  // אם לא ידוע — נבחר אבא כברירת מחדל אבל נשאיר אפשרות לשנות
+  return "father";
+}
+
+function linkChildToParent(parentId, childId, roleMode) {
+  const parent = db.people[parentId];
+  const child = db.people[childId];
+  if (!parent || !child || parentId === childId) return;
+
+  let role = roleMode;
+  if (roleMode === "auto") role = inferRoleForParent(parent);
+
+  if (role === "father") child.fatherId = parentId;
+  if (role === "mother") child.motherId = parentId;
+}
+
+function unlinkChildFromParent(parentId, childId) {
+  const child = db.people[childId];
+  if (!child) return;
+  if (child.fatherId === parentId) child.fatherId = "";
+  if (child.motherId === parentId) child.motherId = "";
+
+  saveDB();
+  refreshRelationshipPanels(parentId);
+  rebuildPeopleList();
+  renderTree(el("rootSelect").value || parentId);
+}
+
+function renderTree(rootId) {
+  const root = db.people[rootId];
+  const container = el("treeRoot");
+  container.innerHTML = "";
+
+  if (!root) {
+    container.innerHTML = `<div style="color:#444">בחר/י אדם כדי לראות עץ.</div>`;
+    return;
+  }
+
+  const visited = new Set();
+
+  function shortNames(ids) {
+    return (ids || []).map(id => db.people[id]).filter(Boolean).map(personLabel);
+  }
+
+  function nodeView(personId, depth=0) {
+    const p = db.people[personId];
+    if (!p) return document.createTextNode("");
+
+    const wrap = document.createElement("div");
+    wrap.className = "node";
+
+    const inner = document.createElement("div");
+    if (depth > 0) inner.classList.add("indent");
+
+    const card = document.createElement("div");
+    card.className = "personCard";
+
+    const av = document.createElement("div");
+    av.className = "avatar";
+    if (p.photoDataUrl) {
+      const img = document.createElement("img");
+      img.src = p.photoDataUrl;
+      av.appendChild(img);
+    }
+
+    const info = document.createElement("div");
+    info.className = "pinfo";
+
+    const title = document.createElement("div");
+    title.className = "name";
+    title.textContent = personLabel(p);
+
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = formatMeta(p) || "";
+
+    const note = document.createElement("div");
+    note.className = "meta";
+    note.textContent = (p.notes || "").trim();
+
+    // קשרים קצרים בכרטיס
+    ensurePersonDefaults(p);
+    const spouses = shortNames(p.spouses);
+    const kids = getChildrenOf(p.id).map(personLabel);
+
+    const rel = document.createElement("div");
+    rel.className = "meta";
+    const relParts = [];
+    if (spouses.length) relParts.push("בן/בת זוג: " + spouses.join(", "));
+    if (kids.length) relParts.push("ילדים: " + kids.join(", "));
+    rel.textContent = relParts.join(" | ");
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.textContent = "ערוך";
+    editBtn.onclick = () => selectPerson(p.id);
+
+    actions.appendChild(editBtn);
+
+    info.appendChild(title);
+    if (meta.textContent) info.appendChild(meta);
+    if (note.textContent) info.appendChild(note);
+    if (rel.textContent) info.appendChild(rel);
+    info.appendChild(actions);
+
+    card.appendChild(av);
+    card.appendChild(info);
+
+    inner.appendChild(card);
+
+    if (visited.has(personId)) {
+      const warn = document.createElement("div");
+      warn.style.color = "#b42318";
+      warn.style.fontSize = "12px";
+      warn.style.marginTop = "6px";
+      warn.textContent = "שים/י לב: יש כאן חזרה/לולאה בקשרים.";
+      inner.appendChild(warn);
+      wrap.appendChild(inner);
+      return wrap;
+    }
+    visited.add(personId);
+
+    // הורים
+    const fatherId = p.fatherId;
+    const motherId = p.motherId;
+
+    if (fatherId || motherId) {
+      const parentsBox = document.createElement("div");
+      parentsBox.style.marginTop = "8px";
+
+      if (fatherId && db.people[fatherId]) parentsBox.appendChild(nodeView(fatherId, depth + 1));
+      if (motherId && db.people[motherId]) parentsBox.appendChild(nodeView(motherId, depth + 1));
+
+      inner.appendChild(parentsBox);
+    } else {
+      const none = document.createElement("div");
+      none.style.color = "#444";
+      none.style.fontSize = "12px";
+      none.style.marginTop = "6px";
+      none.textContent = "אין הורים משויכים.";
+      inner.appendChild(none);
+    }
+
+    wrap.appendChild(inner);
+    return wrap;
+  }
+
+  container.appendChild(nodeView(rootId, 0));
+}
+
+function createPerson() {
+  const id = uid();
+  db.people[id] = {
+    id,
+    fullName: "אדם חדש",
+    gender: "",
+    birthDate: "",
+    birthPlace: "",
+    notes: "",
+    photoDataUrl: "",
+    fatherId: "",
+    motherId: "",
+    spouses: []
+  };
+  saveDB();
+  rebuildPeopleList();
+  selectPerson(id);
+}
+
+function deletePerson(id) {
+  if (!db.people[id]) return;
+
+  // להסיר אותו כהורה אצל אחרים
+  for (const p of Object.values(db.people)) {
+    if (p.fatherId === id) p.fatherId = "";
+    if (p.motherId === id) p.motherId = "";
+  }
+
+  // להסיר אותו כבעל/אשה אצל אחרים
+  for (const p of Object.values(db.people)) {
+    ensurePersonDefaults(p);
+    p.spouses = (p.spouses || []).filter(x => x !== id);
+  }
+
+  delete db.people[id];
+  saveDB();
+  rebuildPeopleList();
+
+  if (selectedId === id) clearEditor();
+}
+
+async function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
+}
+
+// אירועים
+el("newPersonBtn").onclick = createPerson;
+
+el("saveBtn").onclick = async () => {
+  const id = el("pid").value;
+  const p = db.people[id];
+  if (!p) return;
+  ensurePersonDefaults(p);
+
+  p.fullName = el("fullName").value.trim();
+  p.gender = el("gender").value;
+  p.birthDate = el("birthDate").value;
+  p.birthPlace = el("birthPlace").value.trim();
+  p.notes = el("notes").value;
+
+  p.fatherId = el("fatherSelect").value || "";
+  p.motherId = el("motherSelect").value || "";
+
+  const file = el("photo").files?.[0];
+  if (file) {
+    p.photoDataUrl = await fileToDataUrl(file);
+    el("photo").value = "";
+  }
+
+  saveDB();
+  rebuildPeopleList();
+  rebuildParentSelects(p.id);
+  rebuildSpouseAndChildPickers(p.id);
+  setPhotoPreview(p.photoDataUrl);
+  refreshRelationshipPanels(p.id);
+
+  renderTree(el("rootSelect").value || p.id);
+};
+
+el("cancelBtn").onclick = () => {
+  if (selectedId && db.people[selectedId]) selectPerson(selectedId);
+  else clearEditor();
+};
+
+el("deleteBtn").onclick = () => {
+  const id = el("pid").value;
+  const name = db.people[id]?.fullName || "האדם הזה";
+  if (confirm(`למחוק את ${name}?`)) deletePerson(id);
+};
+
+el("removePhotoBtn").onclick = () => {
+  const id = el("pid").value;
+  const p = db.people[id];
+  if (!p) return;
+  p.photoDataUrl = "";
+  saveDB();
+  setPhotoPreview("");
+  renderTree(el("rootSelect").value || id);
+};
+
+el("addSpouseBtn").onclick = () => {
+  const meId = el("pid").value;
+  const spouseId = el("spouseAddSelect").value;
+  if (!meId || !spouseId) return;
+
+  toggleSpouse(meId, spouseId);
+  saveDB();
+  refreshRelationshipPanels(meId);
+  rebuildPeopleList();
+  renderTree(el("rootSelect").value || meId);
+};
+
+el("addChildBtn").onclick = () => {
+  const meId = el("pid").value;
+  const childId = el("childAddSelect").value;
+  const roleMode = el("parentRoleSelect").value;
+  if (!meId || !childId) return;
+
+  linkChildToParent(meId, childId, roleMode);
+  saveDB();
+  refreshRelationshipPanels(meId);
+  rebuildPeopleList();
+  renderTree(el("rootSelect").value || meId);
+};
+
+el("search").addEventListener("input", rebuildPeopleList);
+
+el("rootSelect").addEventListener("change", (e) => {
+  renderTree(e.target.value);
+});
+
+el("exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "family-tree-backup.json";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+};
+
+el("importBtn").onclick = () => el("importFile").click();
+
+el("importFile").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== "object" || !parsed.people) throw new Error("קובץ לא תקין");
+
+    // תיקון defaults
+    for (const p of Object.values(parsed.people)) {
+      if (!Array.isArray(p.spouses)) p.spouses = [];
+    }
+
+    db = parsed;
+    saveDB();
+    clearEditor();
+    rebuildPeopleList();
+  } catch (err) {
+    alert("לא הצליח לטעון את הקובץ: " + (err?.message || err));
+  } finally {
+    e.target.value = "";
+  }
+});
+
+el("wipeBtn").onclick = () => {
+  if (confirm("זה ימחק הכל מהמכשיר הזה. בטוח/ה?")) {
+    db = { people: {} };
+    saveDB();
+    clearEditor();
+    rebuildPeopleList();
+  }
+};
+
+el("seedBtn").onclick = () => {
+  // דוגמה מהירה
+  const noam = uid(), tamar = uid(), yossi = uid(), dana = uid(), avraham = uid(), sarah = uid();
+
+  db.people[noam] = { id:noam, fullName:"נועם", gender:"", birthDate:"", birthPlace:"", notes:"", photoDataUrl:"", fatherId:yossi, motherId:dana, spouses:[] };
+  db.people[tamar] = { id:tamar, fullName:"תמר (אחות)", gender:"female", birthDate:"", birthPlace:"", notes:"", photoDataUrl:"", fatherId:yossi, motherId:dana, spouses:[] };
+
+  db.people[yossi] = { id:yossi, fullName:"יוסי (אבא)", gender:"male", birthDate:"", birthPlace:"", notes:"", photoDataUrl:"", fatherId:avraham, motherId:sarah, spouses:[dana] };
+  db.people[dana] = { id:dana, fullName:"דנה (אמא)", gender:"female", birthDate:"", birthPlace:"", notes:"", photoDataUrl:"", fatherId:"", motherId:"", spouses:[yossi] };
+
+  db.people[avraham] = { id:avraham, fullName:"אברהם (סבא)", gender:"male", birthDate:"", birthPlace:"", notes:"", photoDataUrl:"", fatherId:"", motherId:"", spouses:[sarah] };
+  db.people[sarah] = { id:sarah, fullName:"שרה (סבתא)", gender:"female", birthDate:"", birthPlace:"", notes:"", photoDataUrl:"", fatherId:"", motherId:"", spouses:[avraham] };
+
+  saveDB();
+  rebuildPeopleList();
+  selectPerson(noam);
+};
+
+// התחלה
+rebuildPeopleList();
+</script>
+</body>
+</html>
